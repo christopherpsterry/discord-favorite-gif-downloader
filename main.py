@@ -269,6 +269,23 @@ async def get_imgur_url(session, imgur_url):
         return None
 
 
+def normalize_tenor_gif_url(url):
+    """Convert Tenor media CDN GIF URLs into Discord-friendly direct GIF URLs."""
+    try:
+        parsed = urlparse(url)
+        if not re.fullmatch(r'media\d*\.tenor\.com', parsed.netloc.lower()):
+            return url
+
+        match = re.fullmatch(r'/m/([^/]+)/([^/]+\.gif)', parsed.path, flags=re.IGNORECASE)
+        if not match:
+            return url
+
+        media_id, filename = match.groups()
+        return f'https://c.tenor.com/{media_id}/{filename}'
+    except Exception:
+        return url
+
+
 async def get_tenor_gif_url(session, tenor_url):
     """Extract direct GIF URL from Tenor page"""
     try:
@@ -292,13 +309,13 @@ async def get_tenor_gif_url(session, tenor_url):
                         content_url_pattern = r'<meta itemprop="contentUrl" content="([^"]+)"'
                         content_url_match = re.search(content_url_pattern, content)
                         if content_url_match:
-                            return content_url_match.group(1)
+                            return normalize_tenor_gif_url(content_url_match.group(1))
                         
                         # Method 2: Extract from img src in the main gif container
                         img_pattern = r'<img src="(https://media[0-9]*\.tenor\.com/[^"]+\.gif)"[^>]*alt="[^"]*"[^>]*fetchpriority="high"'
                         img_match = re.search(img_pattern, content)
                         if img_match:
-                            return img_match.group(1)
+                            return normalize_tenor_gif_url(img_match.group(1))
                         
                         # Method 3: Extract any media URL from the content
                         media_pattern = r'https://media[0-9]*\.tenor\.com/[^"\'>\s]+\.(?:gif|mp4|webm)'
@@ -307,14 +324,14 @@ async def get_tenor_gif_url(session, tenor_url):
                             # Prefer GIF over other formats
                             gif_urls = [url for url in media_matches if url.endswith('.gif')]
                             if gif_urls:
-                                return gif_urls[0]
+                                return normalize_tenor_gif_url(gif_urls[0])
                             return media_matches[0]
                         
                         # Method 4: Extract from clipboard data attributes
                         clipboard_pattern = r'data-clipboard-text="(https://media[0-9]*\.tenor\.com/[^"]+\.gif)"'
                         clipboard_match = re.search(clipboard_pattern, content)
                         if clipboard_match:
-                            return clipboard_match.group(1)
+                            return normalize_tenor_gif_url(clipboard_match.group(1))
         except UnicodeDecodeError:
             # If we get a decoding error, it's probably binary data - treat as direct image
             pass
@@ -373,6 +390,7 @@ async def download_media(session, url, retry_count=0, source_url=None):
     
     try:
         # First handle special cases (Imgur, Tenor)
+        tenor_normalized_url = normalize_tenor_gif_url(url)
         if 'imgur.com' in url:
             imgur_urls = await get_imgur_url(session, url)
             if not imgur_urls:
@@ -393,6 +411,12 @@ async def download_media(session, url, retry_count=0, source_url=None):
             else:  # Single image/video
                 direct_url = imgur_urls[0] if isinstance(imgur_urls, list) else imgur_urls
                 
+        elif tenor_normalized_url != url:
+            direct_url = tenor_normalized_url
+            
+        elif url.lower().endswith(SUPPORTED_EXTENSIONS):
+            direct_url = url
+
         elif 'tenor.com' in url:
             gif_url = await get_tenor_gif_url(session, url)
             if not gif_url:
@@ -404,10 +428,8 @@ async def download_media(session, url, retry_count=0, source_url=None):
                         "reason": "Failed to extract Tenor URL"
                     })
                 return
-            direct_url = gif_url
+            direct_url = normalize_tenor_gif_url(gif_url)
             
-        elif url.lower().endswith(SUPPORTED_EXTENSIONS):
-            direct_url = url
         else:
             direct_url = url
 

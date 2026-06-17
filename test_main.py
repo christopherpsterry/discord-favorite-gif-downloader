@@ -7,6 +7,26 @@ from pathlib import Path
 import main
 
 
+class TenorUrlTests(unittest.TestCase):
+    def test_normalize_tenor_gif_url_uses_c_tenor_host(self):
+        self.assertEqual(
+            main.normalize_tenor_gif_url("https://media1.tenor.com/m/3Mdq-WEIXKUAAAAC/rabbit-pet.gif"),
+            "https://c.tenor.com/3Mdq-WEIXKUAAAAC/rabbit-pet.gif",
+        )
+        self.assertEqual(
+            main.normalize_tenor_gif_url("https://media1.tenor.com/m/RpwBjEKE8UgAAAAC/baothelop-glasses.gif"),
+            "https://c.tenor.com/RpwBjEKE8UgAAAAC/baothelop-glasses.gif",
+        )
+        self.assertEqual(
+            main.normalize_tenor_gif_url("https://media.tenor.com/m/3Mdq-WEIXKUAAAAC/tenor.gif"),
+            "https://c.tenor.com/3Mdq-WEIXKUAAAAC/tenor.gif",
+        )
+
+    def test_normalize_tenor_gif_url_leaves_other_urls_unchanged(self):
+        url = "https://media.tenor.com/images/example.png"
+        self.assertEqual(main.normalize_tenor_gif_url(url), url)
+
+
 class ManifestTests(unittest.TestCase):
     def test_write_url_manifest_writes_unique_urls_and_json_records(self):
         records = [

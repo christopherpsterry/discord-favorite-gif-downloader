@@ -8,6 +8,7 @@ Confirmed working as of **June 16, 2026**.
 
 - Extracts URLs from Discord's favorite GIF settings data.
 - Downloads supported media from direct URLs, Discord CDN/external links, Tenor, and Imgur.
+- Normalizes Tenor GIF URLs into direct `c.tenor.com` GIF links that are easier to reuse in Discord.
 - Saves downloaded files by media type.
 - Writes the resolved media URLs to local manifest files for later reference.
 
